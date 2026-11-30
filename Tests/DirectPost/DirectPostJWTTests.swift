@@ -670,7 +670,7 @@ final class DirectPostJWTTests: DiXCTest {
       
       let result: DispatchOutcome = try await sdk.dispatch(response: response!)
       switch result {
-      case .accepted(let redirectURI):
+      case .accepted(let redirectURI, _):
         XCTAssert(true, redirectURI?.absoluteString ?? "No redirect url")
       default:
         XCTAssert(false)

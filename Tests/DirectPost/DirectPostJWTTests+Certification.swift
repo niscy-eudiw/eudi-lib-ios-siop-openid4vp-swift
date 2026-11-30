@@ -204,7 +204,7 @@ final class DirectPostJWTCertificationAndConformanceTests: DiXCTest {
       
       let result: DispatchOutcome = try await sdk.dispatch(response: response!)
       switch result {
-      case .accepted(let redirectURI):
+      case .accepted(let redirectURI, _):
         XCTAssertNotNil(redirectURI!.absoluteString)
         XCTAssert(true, "Redirect uri \(redirectURI!.absoluteString)")
       default:

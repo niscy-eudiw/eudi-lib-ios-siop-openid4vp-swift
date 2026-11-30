@@ -38,17 +38,12 @@ public actor ErrorDispatcher: DispatcherType {
       return .rejected(redirectURI: nil)
     }
 
-    let result = try await service.formCheck(
+    let result = try await service.formCheckResponse(
       poster: poster,
       response: response
     )
 
-    if result.1 {
-      return .accepted(redirectURI: URL(string: result.0))
-    } else {
-      let redirectURI = Self.parseRedirectURI(result.0)
-      return .rejected(redirectURI: redirectURI)
-    }
+    return DispatchOutcome(responseBody: result.data, success: result.success)
   }
 }
 

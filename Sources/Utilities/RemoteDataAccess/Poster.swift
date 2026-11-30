@@ -63,6 +63,16 @@ public protocol Posting: Sendable {
    - Returns: A Result type with a success boolean (based on status code) or an error.
    */
   func check(key: String, request: URLRequest) async -> Result<(String, Bool), PostError>
+
+  /**
+   Performs a POST request with the provided URLRequest, keeping the raw response body.
+
+   - Parameters:
+   - request: The URLRequest to be used for the POST request.
+
+   - Returns: A Result type with the response body and a success boolean (based on status code) or an error.
+   */
+  func checkResponse(request: URLRequest) async -> Result<(data: Data, success: Bool), PostError>
   
   /**
    Performs a POST request with the provided URLRequest.
@@ -73,6 +83,21 @@ public protocol Posting: Sendable {
    - Returns: A String or an error.
    */
   func postString(request: URLRequest) async -> Result<String, PostError>
+}
+
+public extension Posting {
+  func checkResponse(request: URLRequest) async -> Result<(data: Data, success: Bool), PostError> {
+    do {
+      let (data, response) = try await session.data(for: request)
+      let success = (response as? HTTPURLResponse)?
+        .statusCode
+        .isWithinRange(200...299) ?? false
+
+      return .success((data, success))
+    } catch {
+      return .failure(.networkError(error))
+    }
+  }
 }
 
 public struct Poster: Posting {

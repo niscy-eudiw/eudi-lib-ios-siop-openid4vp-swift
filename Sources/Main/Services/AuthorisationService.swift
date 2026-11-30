@@ -31,6 +31,30 @@ public protocol AuthorisationServiceType: Sendable {
     String,
     Bool
   )
+
+  /// Posts a response and returns the raw response body along with a success boolean.
+  func formCheckResponse(
+    poster: Posting,
+    response: AuthorizationResponse
+  ) async throws -> (
+    data: Data,
+    success: Bool
+  )
+}
+
+public extension AuthorisationServiceType {
+  /// Fallback for conformers that only implement `formCheck`: rebuilds a body from its result.
+  func formCheckResponse(
+    poster: Posting,
+    response: AuthorizationResponse
+  ) async throws -> (data: Data, success: Bool) {
+    let (description, success) = try await formCheck(poster: poster, response: response)
+    guard success else {
+      return (Data(description.utf8), false)
+    }
+    let body: [String: Any] = description.isEmpty ? [:] : ["redirect_uri": description]
+    return (try JSONSerialization.data(withJSONObject: body), true)
+  }
 }
 
 /// An implementation of the `AuthorisationServiceType` protocol.
@@ -66,6 +90,27 @@ public actor AuthorisationService: AuthorisationServiceType {
     poster: Posting,
     response: AuthorizationResponse
   ) async throws -> (String, Bool) {
+    let result: Result<(String, Bool), PostError> = await poster.check(
+      key: "redirect_uri",
+      request: try await urlRequest(for: response)
+    )
+    return try result.get()
+  }
+
+  /// Posts a response and returns the raw response body along with a success boolean.
+  public func formCheckResponse(
+    poster: Posting,
+    response: AuthorizationResponse
+  ) async throws -> (data: Data, success: Bool) {
+    let result = await poster.checkResponse(
+      request: try await urlRequest(for: response)
+    )
+    return try result.get()
+  }
+}
+
+private extension AuthorisationService {
+  func urlRequest(for response: AuthorizationResponse) async throws -> URLRequest {
     switch response {
     case .directPost(let url, let data):
       let payload = setupDirectPostPayload(
@@ -79,12 +124,7 @@ public actor AuthorisationService: AuthorisationServiceType {
         url: url,
         formData: payload
       )
-
-      let result: Result<(String, Bool), PostError> = await poster.check(
-        key: "redirect_uri",
-        request: post.urlRequest
-      )
-      return try result.get()
+      return post.urlRequest
 
     case .directPostJwt(let url, let data, let responseEncryptionSpecification):
       let encryptor: ResponseEncryptor = .init()
@@ -104,20 +144,13 @@ public actor AuthorisationService: AuthorisationServiceType {
       )
 
       self.joseResponse = joseResponse
-
-      let result: Result<(String, Bool), PostError> = await poster.check(
-        key: "redirect_uri",
-        request: post.urlRequest
-      )
-      return try result.get()
+      return post.urlRequest
 
     case .query, .queryJwt, .fragment, .fragmentJwt, .invalidRequest:
       throw AuthorizationError.invalidResponseMode
     }
   }
-}
 
-private extension AuthorisationService {
   func setupDirectPostPayload(
     payload: AuthorizationResponsePayload,
     key: String,
